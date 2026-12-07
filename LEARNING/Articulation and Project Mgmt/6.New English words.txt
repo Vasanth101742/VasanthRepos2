@@ -318,3 +318,7 @@ it was adjourned sine die -- அது காலவரையின்றி ஒ�
 misdemeanors -- தவறான செயல்கள்
 felony -- அத்துமீறல். தவறான நடத்தை
 crime -- குற்றம்
+
+why are you expecting shouldering all the responsibilities on me?
+In hindsight, i mistook <my thought> for <actual thought>
+In hindsight, i mistook the streaming Table as video data table for Incremental table 
