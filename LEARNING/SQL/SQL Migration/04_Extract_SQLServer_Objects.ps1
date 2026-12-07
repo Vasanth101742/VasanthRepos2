@@ -1,7 +1,8 @@
 
 # ==========================================================
-# Prerequisites:
-Install-Module SqlServer -Scope CurrentUser -Force
+# Prerequisites: execute it in command prompt with administrative privileges
+# after closing vs code
+#Install-Module SqlServer -Scope CurrentUser -Force
 # ==========================================================
 
 
