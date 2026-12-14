@@ -66,17 +66,16 @@ NAMESPACE = "http://www.infor.com/businessinterface/RegionWiseDFUDemand"
 #             "TrustServerCertificate=yes;"
 #         )
 
-print("Connecting to SQL Server...")
+
 
 SQL_CONN = pyodbc.connect(
     'DRIVER={ODBC Driver 17 for SQL Server};'
     'SERVER=10.50.0.4;'
-    'DATABASE=ELGi_LN;'
+    'DATABASE=ELGi_SOP;'
     'UID=bisadmin;'
     'PWD=ElgiP0w3r@20#23;'
 )
 
-print("SQL Connection Successful")
     
 
 SQL_QUERY = """
@@ -157,6 +156,7 @@ def clean(value):
     text_value = str(value).strip()
     return text_value or None
 
+# ------------------------------------------------
 
 def rows_from_sql():
     """Yield SQL Server rows as dictionaries and always close DB resources."""
@@ -165,7 +165,8 @@ def rows_from_sql():
 
     try:
         logging.info("Connecting to SQL Server...")
-        conn = pyodbc.connect(SQL_CONN, timeout=30)
+        # conn = pyodbc.connect(SQL_CONN, timeout=60)
+        conn = SQL_CONN
         logging.info("SQL Server connection successful.")
 
         cur = conn.cursor()
@@ -192,6 +193,8 @@ def rows_from_sql():
             conn.close()
         logging.info("SQL Server connection closed.")
 
+
+# ------------------------------------------------
 
 def rows_from_xml(path):
     """Read DFUDemand elements from an XML file in chunks."""
@@ -227,6 +230,7 @@ def rows_from_xml(path):
             "Check that all DFUDemand elements are properly closed."
         )
 
+# ------------------------------------------------
 
 def build_envelope(rows):
     soap_namespace = "http://schemas.xmlsoap.org/soap/envelope/"
@@ -269,6 +273,7 @@ def build_envelope(rows):
         xml_declaration=True,
     )
 
+# ------------------------------------------------
 
 def send(payload, timeout, retries):
     """Return status and detail: OK, FAILED, or UNKNOWN."""
@@ -322,6 +327,7 @@ def send(payload, timeout, retries):
 
     return status, detail
 
+# ------------------------------------------------
 
 def batches(rows, size):
     iterator = iter(rows)
@@ -332,6 +338,7 @@ def batches(rows, size):
             return
         yield chunk
 
+# ------------------------------------------------
 
 def main():
     parser = argparse.ArgumentParser()
