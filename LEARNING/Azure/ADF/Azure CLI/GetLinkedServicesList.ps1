@@ -9,15 +9,15 @@ Connect-AzAccount
 Connect-AzAccount
 Set-AzContext -SubscriptionId "c43799dd-16d5-4cda-bbe8-40d96687835e"
 
-# $factories = Get-AzDataFactoryV2
+$factories = Get-AzDataFactoryV2
 
-# foreach ($factory in $factories) {
-#     Write-Host "`nData Factory: $($factory.DataFactoryName)"
+foreach ($factory in $factories) {
+    Write-Host "`nData Factory: $($factory.DataFactoryName)"
 
-#     Get-AzDataFactoryV2LinkedService `
-#         -ResourceGroupName $factory.ResourceGroupName `
-#         -DataFactoryName $factory.DataFactoryName |
-#         Select-Object @{Name="DataFactory";Expression={$factory.DataFactoryName}},
-#                       Name,
-#                       @{Name="Type";Expression={$_.Properties.Type}}
-# }
+    Get-AzDataFactoryV2LinkedService `
+        -ResourceGroupName $factory.ResourceGroupName `
+        -DataFactoryName $factory.DataFactoryName |
+        Select-Object @{Name="DataFactory";Expression={$factory.DataFactoryName}},
+                      Name,
+                      @{Name="Type";Expression={$_.Properties.Type}}
+}

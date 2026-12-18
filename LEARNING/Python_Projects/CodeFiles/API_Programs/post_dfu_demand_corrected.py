@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import itertools
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 import re
 import sqlite3
@@ -173,14 +174,18 @@ def rows_from_sql():
         cur.execute(SQL_QUERY)
 
         names = [column[0] for column in cur.description]
+        # print(names)
 
         while True:
-            chunk = cur.fetchmany(5000)
+            chunk = cur.fetchmany(500)
             if not chunk:
                 break
 
             for row in chunk:
-                yield dict(zip(names, row))
+                # print(row)
+                record = dict(zip(names, row))
+                # logging.info("SQL Record: %s", record)
+                yield record
 
     except pyodbc.Error:
         logging.exception("SQL Server query/connection failed.")
@@ -232,45 +237,220 @@ def rows_from_xml(path):
 
 # ------------------------------------------------
 
+# def build_envelope(rows):
+#     soap_namespace = "http://schemas.xmlsoap.org/soap/envelope/"
+#     ET.register_namespace("soapenv", soap_namespace)
+#     ET.register_namespace("reg", NAMESPACE)
+
+#     envelope = ET.Element(f"{{{soap_namespace}}}Envelope")
+#     body = ET.SubElement(envelope, f"{{{soap_namespace}}}Body")
+#     create = ET.SubElement(body, f"{{{NAMESPACE}}}Create")
+#     area = ET.SubElement(
+#         ET.SubElement(create, "CreateRequest"),
+#         "DataArea",
+#     )
+
+#     # Confirm this nesting and namespaces against the service WSDL/sample XML.
+#     parent = ET.SubElement(
+#         ET.SubElement(area, "RegionWiseDFUDemand"),
+#         "RegionWiseDFUDemand",
+#     )
+
+#     for row in rows:
+#         record = ET.SubElement(parent, "DFUDemand")
+
+#         for name in FIELDS:
+#             value = clean(row.get(name))
+#             if value is None:
+#                 continue
+
+#             # SQL column [IndiaTPL/Item] is represented as nested XML:
+#             # <IndiaTPL><Item>...</Item></IndiaTPL>
+#             if name == "IndiaTPL/Item":
+#                 target = ET.SubElement(record, "IndiaTPL")
+#                 ET.SubElement(target, "Item").text = value
+#             else:
+#                 ET.SubElement(record, name).text = value
+
+#     return ET.tostring(
+#         envelope,
+#         encoding="utf-8",
+#         xml_declaration=True,
+#     )
+
+
+
+# def build_envelope(rows):
+#     soap_namespace = "http://schemas.xmlsoap.org/soap/envelope/"
+#     reg_namespace = "http://www.infor.com/businessinterface/RegionWiseDFUDemand"
+
+#     ET.register_namespace("soapenv", soap_namespace)
+#     ET.register_namespace("reg", reg_namespace)
+
+#     # SOAP Envelope
+#     envelope = ET.Element(
+#         f"{{{soap_namespace}}}Envelope"
+#     )
+
+#     # SOAP Body
+#     body = ET.SubElement(
+#         envelope,
+#         f"{{{soap_namespace}}}Body"
+#     )
+
+#     # Create operation
+#     create = ET.SubElement(
+#         body,
+#         f"{{{reg_namespace}}}Create"
+#     )
+
+#     # Request structure
+#     create_request = ET.SubElement(
+#         create,
+#         "CreateRequest"
+#     )
+
+#     data_area = ET.SubElement(
+#         create_request,
+#         "DataArea"
+#     )
+
+#     # Fields expected by the Infor API
+#     fields = [
+#         "RequestType",
+#         "Company",
+#         "Region",
+#         "Year",
+#         "Month",
+#         "Itemcode",
+#         "Verticals",
+#         "DFU",
+#         "Statdemand",
+#         "UnconstDemand",
+#         "ModerDemand",
+#         "NetDemand",
+#         "AllocDemand",
+#         "ProdCapacity",
+#         "FinalDemand",
+#         "PlanYear",
+#         "PlanMonth",
+#         "SupplierName",
+#         "Login"
+#     ]
+
+#     # Create one RegionWiseDFUDemand per row
+#     for row in rows:
+
+#         record = ET.SubElement(
+#             data_area,
+#             "RegionWiseDFUDemand"
+#         )
+
+#         for name in fields:
+
+#             value = clean(row.get(name))
+
+#             if value is None:
+#                 continue
+
+#             ET.SubElement(
+#                 record,
+#                 name
+#             ).text = str(value)
+
+#     return ET.tostring(
+#         envelope,
+#         encoding="utf-8",
+#         xml_declaration=True
+#     )
+
+
 def build_envelope(rows):
+
     soap_namespace = "http://schemas.xmlsoap.org/soap/envelope/"
+    reg_namespace = "http://www.infor.com/businessinterface/RegionWiseDFUDemand"
+
     ET.register_namespace("soapenv", soap_namespace)
-    ET.register_namespace("reg", NAMESPACE)
+    ET.register_namespace("reg", reg_namespace)
 
-    envelope = ET.Element(f"{{{soap_namespace}}}Envelope")
-    body = ET.SubElement(envelope, f"{{{soap_namespace}}}Body")
-    create = ET.SubElement(body, f"{{{NAMESPACE}}}Create")
-    area = ET.SubElement(
-        ET.SubElement(create, "CreateRequest"),
-        "DataArea",
+    envelope = ET.Element(
+        f"{{{soap_namespace}}}Envelope"
     )
 
-    # Confirm this nesting and namespaces against the service WSDL/sample XML.
-    parent = ET.SubElement(
-        ET.SubElement(area, "RegionWiseDFUDemand"),
-        "RegionWiseDFUDemand",
+    body = ET.SubElement(
+        envelope,
+        f"{{{soap_namespace}}}Body"
     )
+
+    create = ET.SubElement(
+        body,
+        f"{{{reg_namespace}}}Create"
+    )
+
+    create_request = ET.SubElement(
+        create,
+        f"{{{reg_namespace}}}CreateRequest"
+    )
+
+    data_area = ET.SubElement(
+        create_request,
+        f"{{{reg_namespace}}}DataArea"
+    )
+
+    request_type = ET.SubElement(
+        data_area,
+        f"{{{reg_namespace}}}RequestType"
+    )
+    request_type.text = "POST"
+
+    fields = [
+        "Company",
+        "Region",
+        "Year",
+        "Month",
+        "Itemcode",
+        "Verticals",
+        "DFU",
+        "Statdemand",
+        "UnconstDemand",
+        "ModerDemand",
+        "NetDemand",
+        "AllocDemand",
+        "ProdCapacity",
+        "FinalDemand",
+        "PlanYear",
+        "PlanMonth",
+        "SupplierName",
+        "Login"
+    ]
 
     for row in rows:
-        record = ET.SubElement(parent, "DFUDemand")
 
-        for name in FIELDS:
+        record = ET.SubElement(
+            data_area,
+            f"{{{reg_namespace}}}RegionWiseDFUDemand"
+        )
+
+        for name in fields:
+
             value = clean(row.get(name))
+
+            # RequestType is mandatory
+            if name == "RequestType" and value is None:
+                value = "POST"
+
             if value is None:
                 continue
 
-            # SQL column [IndiaTPL/Item] is represented as nested XML:
-            # <IndiaTPL><Item>...</Item></IndiaTPL>
-            if name == "IndiaTPL/Item":
-                target = ET.SubElement(record, "IndiaTPL")
-                ET.SubElement(target, "Item").text = value
-            else:
-                ET.SubElement(record, name).text = value
+            ET.SubElement(
+                record,
+                f"{{{reg_namespace}}}{name}"
+            ).text = str(value)
 
     return ET.tostring(
         envelope,
         encoding="utf-8",
-        xml_declaration=True,
+        xml_declaration=True
     )
 
 # ------------------------------------------------
@@ -341,48 +521,67 @@ def batches(rows, size):
 # ------------------------------------------------
 
 def main():
+    
+    # Step 1: Parse command-line arguments and configure logging
+    
     parser = argparse.ArgumentParser()
     parser.add_argument("--xml-file")
     parser.add_argument("--batch-size", type=int, default=500)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--retries", type=int, default=4)
-    parser.add_argument("--limit", type=int, help="Send only the first N rows")
-    parser.add_argument(
-        "--max-failures",
-        type=int,
-        default=20,
-        help="Stop after this many failed/unknown batches",
-    )
-    parser.add_argument(
-        "--resend-unknown",
-        action="store_true",
-        help="Only use after checking whether the target system saved the batch",
-    )
+    parser.add_argument("--limit", type=int, default=1000,
+                        help="Send only the first 10 rows")
+    parser.add_argument("--max-failures",
+                        type=int,
+                        default=20,
+                        help="Stop after this many failed/unknown batches",
+                        )
+    parser.add_argument("--resend-unknown",
+                        action="store_true",
+                        help="Only use after checking whether the target system saved the batch",
+                        )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
     if args.batch_size < 1 or args.workers < 1 or args.retries < 1:
         parser.error("--batch-size, --workers, and --retries must be positive")
     if args.limit is not None and args.limit < 1:
-        parser.error("--limit must be positive")
+        parser.error("--limit must be azero or positive")
+
+    #Step 2: Configure logging
 
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
         handlers=[
             logging.StreamHandler(),
-            logging.FileHandler("post.log", encoding="utf-8"),
-        ],
+            # logging.FileHandler("post.log", encoding="utf-8"),
+            RotatingFileHandler("post.log",maxBytes=10 * 1024 * 1024,            
+			                     backupCount=5,
+				                 encoding="utf-8"
+				                ),
+            ],
     )
 
-    rows = rows_from_xml(args.xml_file) if args.xml_file else rows_from_sql()
 
+    #Step 3: Read rows from XML or SQL source
+    
+    rows = rows_from_xml(args.xml_file) if args.xml_file else rows_from_sql()
+    # print(args.limit)
+    
     if args.limit:
         rows = itertools.islice(rows, args.limit)
+        # print(list(rows))
+
+        
 
     if args.dry_run:
         first_batch = next(batches(rows, args.batch_size), None)
+        print("First batch:", first_batch)
+        print("Number of rows in first batch:", len(first_batch))
+
+
         if not first_batch:
             sys.exit("No rows found.")
 
@@ -395,6 +594,8 @@ def main():
         )
         return
 
+    
+    #Step 4: Connect to SQLite database and create checkpoint table if it doesn't exist
     db = sqlite3.connect("checkpoint.db")
     db.execute(
         """
@@ -410,11 +611,16 @@ def main():
     )
     db.commit()
 
+    
+    #Step 5: Create directory for failed batches
     os.makedirs("failed", exist_ok=True)
 
     totals = {"OK": 0, "FAILED": 0, "UNKNOWN": 0, "SKIPPED": 0}
     pending = {}
     bad = 0
+
+
+    #Step 6: Define functions for recording and collecting batch results
 
     def record(batch_hash, number, count, status, detail):
         db.execute(
@@ -459,6 +665,8 @@ def main():
                     detail[:500],
                 )
 
+
+    #Step 7: Process batches using ThreadPoolExecutor
     try:
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
             for number, chunk in enumerate(
